@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="theme-color" content="#0f766e">
+<title>Gastos</title>
+<style>
+  :root {
+    --bg:#f2f4f7; --card:#fff; --txt:#111827; --mut:#6b7280;
+    --pri:#0f766e; --red:#dc2626; --grn:#16a34a; --amb:#d97706; --bd:#e5e7eb;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    margin:0; background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:calc(90px + env(safe-area-inset-bottom));
+  }
+  header { padding:16px; display:flex; align-items:center; justify-content:space-between; }
+  header button { background:none; border:none; font-size:24px; color:var(--pri); padding:8px 14px; }
+  header h1 { font-size:18px; margin:0; text-transform:capitalize; }
+  .wrap { padding:0 16px; max-width:640px; margin:0 auto; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .resumo { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center; }
+  .resumo small { color:var(--mut); display:block; font-size:12px; }
+  .resumo b { font-size:15px; }
+  .rec { color:var(--grn); } .gas { color:var(--red); }
+  h2 { font-size:15px; margin:0 0 12px; }
+  .barra-linha { margin-bottom:12px; }
+  .barra-topo { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+  .trilho { background:#eef0f3; border-radius:6px; height:8px; overflow:hidden; }
+  .fill { height:100%; border-radius:6px; }
+  .aviso { font-size:12px; margin-top:3px; }
+  .item { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--bd); }
+  .item:last-child { border-bottom:none; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  .item .info { flex:1; min-width:0; }
+  .item .info div:first-child { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .info small { color:var(--mut); }
+  .vazio { color:var(--mut); text-align:center; padding:16px 0; font-size:14px; }
+  .fab {
+    position:fixed; right:20px; bottom:calc(20px + env(safe-area-inset-bottom));
+    width:60px; height:60px; border-radius:50%; border:none;
+    background:var(--pri); color:#fff; font-size:32px; box-shadow:0 4px 12px rgba(0,0,0,.25);
+  }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; z-index:10; }
+  .modal.on { display:flex; }
+  .sheet {
+    background:#fff; width:100%; max-height:92vh; overflow:auto;
+    border-radius:20px 20px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .sheet h3 { margin:0 0 14px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:12px 0 4px; }
+  input, select {
+    width:100%; padding:12px; font-size:16px; border:1px solid var(--bd);
+    border-radius:10px; background:#fff; color:var(--txt);
+  }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .seg button { padding:12px; border:1px solid var(--bd); background:#fff; border-radius:10px; font-size:15px; }
+  .seg button.on.g { background:var(--red); color:#fff; border-color:var(--red); }
+  .seg button.on.r { background:var(--grn); color:#fff; border-color:var(--grn); }
+  .acoes { display:flex; gap:8px; margin-top:18px; }
+  .btn { flex:1; padding:14px; border:none; border-radius:10px; font-size:16px; background:var(--pri); color:#fff; }
+  .btn.sec { background:#e5e7eb; color:var(--txt); }
+  .btn.del { background:#fee2e2; color:var(--red); flex:none; padding:14px 18px; }
+  .linha-orc { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .linha-orc span { flex:1; font-size:15px; }
+  .linha-orc input { width:120px; }
+  .rodape { display:flex; gap:8px; }
+  .rodape .btn { font-size:14px; padding:12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button id="prev">‹</button>
+  <h1 id="titulo"></h1>
+  <button id="next">›</button>
+</header>
+
+<div class="wrap">
+  <div class="card resumo">
+    <div><small>Receitas</small><b class="rec" id="tRec">0</b></div>
+    <div><small>Gastos</small><b class="gas" id="tGas">0</b></div>
+    <div><small>Saldo</small><b id="tSal">0</b></div>
+  </div>
+
+  <div class="card">
+    <h2>Gastos por categoria</h2>
+    <div id="cats"></div>
+    <button class="btn sec" id="btnOrc" style="width:100%;margin-top:4px">Definir orçamentos</button>
+  </div>
+
+  <div class="card">
+    <h2>Lançamentos</h2>
+    <div id="lista"></div>
+  </div>
+
+  <div class="card">
+    <h2>Backup</h2>
+    <div class="rodape">
+      <button class="btn sec" id="btnExp">Exportar</button>
+      <button class="btn sec" id="btnImp">Importar</button>
+    </div>
+    <input type="file" id="arq" accept="application/json" hidden>
+  </div>
+</div>
+
+<button class="fab" id="fab">+</button>
+
+<!-- Modal lançamento -->
+<div class="modal" id="mLanc">
+  <div class="sheet">
+    <h3 id="mTitulo">Novo lançamento</h3>
+    <div class="seg">
+      <button id="tpG" class="on g">Gasto</button>
+      <button id="tpR" class="r">Receita</button>
+    </div>
+    <label>Valor (R$)</label>
+    <input id="fValor" type="text" inputmode="decimal" placeholder="0,00">
+    <label>Categoria</label>
+    <select id="fCat"></select>
+    <label>Data</label>
+    <input id="fData" type="date">
+    <label>Descrição</label>
+    <input id="fDesc" type="text" placeholder="Opcional">
+    <div class="acoes">
+      <button class="btn del" id="fDel" style="display:none">Excluir</button>
+      <button class="btn sec" id="fCancel">Cancelar</button>
+      <button class="btn" id="fSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal orçamentos -->
+<div class="modal" id="mOrc">
+  <div class="sheet">
+    <h3>Orçamento mensal por categoria</h3>
+    <div id="orcLista"></div>
+    <div class="acoes">
+      <button class="btn sec" id="oCancel">Cancelar</button>
+      <button class="btn" id="oSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Configuração ---------- */
+const CATEGORIAS_GASTO = [
+  {nome:'Alimentação', cor:'#f59e0b'},
+  {nome:'Mercado',     cor:'#84cc16'},
+  {nome:'Transporte',  cor:'#3b82f6'},
+  {nome:'Moradia',     cor:'#8b5cf6'},
+  {nome:'Saúde',       cor:'#ef4444'},
+  {nome:'Lazer',       cor:'#ec4899'},
+  {nome:'Educação',    cor:'#06b6d4'},
+  {nome:'Assinaturas', cor:'#6366f1'},
+  {nome:'Outros',      cor:'#6b7280'}
+];
+const CATEGORIAS_RECEITA = [
+  {nome:'Salário', cor:'#16a34a'},
+  {nome:'Extra',   cor:'#14b8a6'},
+  {nome:'Outros',  cor:'#6b7280'}
+];
+
+/* ---------- Banco local (IndexedDB) ---------- */
+let db;
+function abrirDB() {
+  return new Promise((ok, erro) => {
+    const r = indexedDB.open('gastos-db', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('transacoes', {keyPath:'id', autoIncrement:true});
+      d.createObjectStore('orcamentos', {keyPath:'categoria'});
+    };
+    r.onsuccess = () => { db = r.result; ok(); };
+    r.onerror = () => erro(r.error);
+  });
+}
+function tx(store, modo='readonly') { return db.transaction(store, modo).objectStore(store); }
+function pedir(req) { return new Promise((ok, er) => { req.onsuccess = () => ok(req.result); req.onerror = () => er(req.error); }); }
+const todasTransacoes = () => pedir(tx('transacoes').getAll());
+const todosOrcamentos = () => pedir(tx('orcamentos').getAll());
+const salvarTransacao = t => pedir(tx('transacoes','readwrite').put(t));
+const excluirTransacao = id => pedir(tx('transacoes','readwrite').delete(id));
+const salvarOrcamento = o => pedir(tx('orcamentos','readwrite').put(o));
+const excluirOrcamento = c => pedir(tx('orcamentos','readwrite').delete(c));
+
+/* ---------- Utilidades ---------- */
+const $ = id => document.getElementById(id);
+const brl = c => (c/100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+function paraCentavos(txt) {
+  const n = parseFloat(String(txt).replace(/\./g,'').replace(',','.'));
+  return isNaN(n) ? 0 : Math.round(n*100);
+}
+function deCentavos(c) { return (c/100).toFixed(2).replace('.',','); }
+function hoje() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function corDe(nome, tipo) {
+  const lista = tipo === 'receita' ? CATEGORIAS_RECEITA : CATEGORIAS_GASTO;
+  return (lista.find(c => c.nome === nome) || {cor:'#6b7280'}).cor;
+}
+
+/* ---------- Estado ---------- */
+let mesAtual = new Date(); mesAtual.setDate(1);
+let tipoForm = 'gasto';
+let editandoId = null;
+
+const chaveMes = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+
+/* ---------- Renderização ---------- */
+async function render() {
+  const nomeMes = mesAtual.toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+  $('titulo').textContent = nomeMes;
+
+  const prefixo = chaveMes(mesAtual);
+  const todas = await todasTransacoes();
+  const doMes = todas.filter(t => t.data.startsWith(prefixo))
+                     .sort((a,b) => b.data.localeCompare(a.data) || b.id - a.id);
+
+  const rec = doMes.filter(t => t.tipo==='receita').reduce((s,t)=>s+t.valor,0);
+  const gas = doMes.filter(t => t.tipo==='gasto').reduce((s,t)=>s+t.valor,0);
+  $('tRec').textContent = brl(rec);
+  $('tGas').textContent = brl(gas);
+  const sal = rec - gas;
+  $('tSal').textContent = brl(sal);
+  $('tSal').style.color = sal < 0 ? 'var(--red)' : 'var(--txt)';
+
+  // Categorias
+  const orcs = Object.fromEntries((await todosOrcamentos()).map(o => [o.categoria, o.limite]));
+  const porCat = {};
+  doMes.filter(t => t.tipo==='gasto').forEach(t => porCat[t.categoria] = (porCat[t.categoria]||0) + t.valor);
+  const nomes = Object.keys(porCat).sort((a,b) => porCat[b]-porCat[a]);
+
+  $('cats').innerHTML = nomes.length ? nomes.map(n => {
+    const v = porCat[n], lim = orcs[n];
+    let pct = gas ? (v/gas)*100 : 0, cor = corDe(n,'gasto'), aviso = '';
+    if (lim) {
+      const uso = v/lim;
+      pct = Math.min(uso*100, 100);
+      if (uso >= 1) { cor = 'var(--red)'; aviso = `<div class="aviso" style="color:var(--red)">Passou ${brl(v-lim)} do limite de ${brl(lim)}</div>`; }
+      else if (uso >= .8) { cor = 'var(--amb)'; aviso = `<div class="aviso" style="color:var(--amb)">${Math.round(uso*100)}% do limite de ${brl(lim)}</div>`; }
+      else { aviso = `<div class="aviso" style="color:var(--mut)">${Math.round(uso*100)}% do limite de ${brl(lim)}</div>`; }
+    }
+    return `<div class="barra-linha">
+      <div class="barra-topo"><span>${n}</span><b>${brl(v)}</b></div>
+      <div class="trilho"><div class="fill" style="width:${pct}%;background:${cor}"></div></div>
+      ${aviso}
+    </div>`;
+  }).join('') : '<div class="vazio">Nenhum gasto neste mês</div>';
+
+  // Lista
+  $('lista').innerHTML = doMes.length ? doMes.map(t => {
+    const dia = t.data.split('-').reverse().slice(0,2).join('/');
+    const sinal = t.tipo==='gasto' ? '-' : '+';
+    return `<div class="item" data-id="${t.id}">
+      <span class="dot" style="background:${corDe(t.categoria,t.tipo)}"></span>
+      <div class="info"><div>${esc(t.descricao || t.categoria)}</div><small>${t.categoria} · ${dia}</small></div>
+      <b class="${t.tipo==='gasto'?'gas':'rec'}">${sinal} ${brl(t.valor)}</b>
+    </div>`;
+  }).join('') : '<div class="vazio">Sem lançamentos. Toque no + para começar.</div>';
+
+  document.querySelectorAll('.item').forEach(el =>
+    el.onclick = () => abrirForm(Number(el.dataset.id)));
+}
+function esc(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- Formulário ---------- */
+function preencherCategorias(selecionada) {
+  const lista = tipoForm==='gasto' ? CATEGORIAS_GASTO : CATEGORIAS_RECEITA;
+  $('fCat').innerHTML = lista.map(c => `<option ${c.nome===selecionada?'selected':''}>${c.nome}</option>`).join('');
+}
+function definirTipo(t, catSel) {
+  tipoForm = t;
+  $('tpG').className = t==='gasto' ? 'on g' : '';
+  $('tpR').className = t==='receita' ? 'on r' : '';
+  preencherCategorias(catSel);
+}
+async function abrirForm(id=null) {
+  editandoId = id;
+  if (id) {
+    const t = (await todasTransacoes()).find(x => x.id===id);
+    $('mTitulo').textContent = 'Editar lançamento';
+    definirTipo(t.tipo, t.categoria);
+    $('fValor').value = deCentavos(t.valor);
+    $('fData').value = t.data;
+    $('fDesc').value = t.descricao || '';
+    $('fDel').style.display = 'block';
+  } else {
+    $('mTitulo').textContent = 'Novo lançamento';
+    definirTipo('gasto');
+    $('fValor').value = '';
+    $('fData').value = hoje();
+    $('fDesc').value = '';
+    $('fDel').style.display = 'none';
+  }
+  $('mLanc').classList.add('on');
+  if (!id) setTimeout(() => $('fValor').focus(), 100);
+}
+function fecharForm() { $('mLanc').classList.remove('on'); }
+
+$('tpG').onclick = () => definirTipo('gasto');
+$('tpR').onclick = () => definirTipo('receita');
+$('fab').onclick = () => abrirForm();
+$('fCancel').onclick = fecharForm;
+$('fSalvar').onclick = async () => {
+  const valor = paraCentavos($('fValor').value);
+  if (valor <= 0) { alert('Informe um valor maior que zero.'); return; }
+  if (!$('fData').value) { alert('Informe a data.'); return; }
+  const t = {
+    tipo: tipoForm, valor,
+    categoria: $('fCat').value,
+    data: $('fData').value,
+    descricao: $('fDesc').value.trim()
+  };
+  if (editandoId) t.id = editandoId;
+  await salvarTransacao(t);
+  fecharForm();
+  // Leva para o mês do lançamento
+  const [a,m] = t.data.split('-').map(Number);
+  mesAtual = new Date(a, m-1, 1);
+  render();
+};
+$('fDel').onclick = async () => {
+  if (confirm('Excluir este lançamento?')) {
+    await excluirTransacao(editandoId);
+    fecharForm(); render();
+  }
+};
+
+/* ---------- Orçamentos ---------- */
+$('btnOrc').onclick = async () => {
+  const orcs = Object.fromEntries((await todosOrcamentos()).map(o => [o.categoria, o.limite]));
+  $('orcLista').innerHTML = CATEGORIAS_GASTO.map(c => `
+    <div class="linha-orc">
+      <span>${c.nome}</span>
+      <input type="text" inputmode="decimal" placeholder="sem limite"
+             data-cat="${c.nome}" value="${orcs[c.nome] ? deCentavos(orcs[c.nome]) : ''}">
+    </div>`).join('');
+  $('mOrc').classList.add('on');
+};
+$('oCancel').onclick = () => $('mOrc').classList.remove('on');
+$('oSalvar').onclick = async () => {
+  for (const inp of document.querySelectorAll('#orcLista input')) {
+    const v = paraCentavos(inp.value);
+    if (v > 0) await salvarOrcamento({categoria: inp.dataset.cat, limite: v});
+    else await excluirOrcamento(inp.dataset.cat);
+  }
+  $('mOrc').classList.remove('on');
+  render();
+};
+
+/* ---------- Navegação de mês ---------- */
+$('prev').onclick = () => { mesAtual.setMonth(mesAtual.getMonth()-1); render(); };
+$('next').onclick = () => { mesAtual.setMonth(mesAtual.getMonth()+1); render(); };
+
+/* ---------- Backup ---------- */
+$('btnExp').onclick = async () => {
+  const dados = {
+    versao: 1,
+    exportadoEm: new Date().toISOString(),
+    transacoes: await todasTransacoes(),
+    orcamentos: await todosOrcamentos()
+  };
+  const blob = new Blob([JSON.stringify(dados, null, 2)], {type:'application/json'});
+  const arquivo = new File([blob], `gastos-backup-${hoje()}.json`, {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[arquivo]})) {
+    try { await navigator.share({files:[arquivo]}); return; } catch(e) { if (e.name==='AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = arquivo.name;
+  a.click();
+};
+$('btnImp').onclick = () => $('arq').click();
+$('arq').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.transacoes)) throw new Error();
+    if (!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?')) return;
+    await pedir(tx('transacoes','readwrite').clear());
+    await pedir(tx('orcamentos','readwrite').clear());
+    for (const t of d.transacoes) await salvarTransacao(t);
+    for (const o of (d.orcamentos||[])) await salvarOrcamento(o);
+    render();
+    alert('Backup restaurado.');
+  } catch { alert('Arquivo de backup inválido.'); }
+  e.target.value = '';
+};
+
+/* ---------- Início ---------- */
+abrirDB().then(() => {
+  render();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+});
+</script>
+</body>
+</html>
